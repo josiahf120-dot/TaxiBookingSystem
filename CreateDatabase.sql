@@ -8,14 +8,17 @@ CREATE TABLE IF NOT EXISTS Customer (
     lastName TEXT NOT NULL,
     email TEXT NOT NULL,
     phone TEXT NOT NULL,
-    address TEXT
+    address TEXT,
+    password TEXT
 );
 
 -- 2. Administrator Table
 CREATE TABLE IF NOT EXISTS Administrator (
     AdministratorID TEXT PRIMARY KEY,
     firstName TEXT NOT NULL,
-    lastName TEXT NOT NULL
+    lastName TEXT NOT NULL,
+    email TEXT,
+    password TEXT
 );
 
 -- 3. Driver Table
@@ -25,7 +28,8 @@ CREATE TABLE IF NOT EXISTS Driver (
     lastName TEXT NOT NULL,
     email TEXT NOT NULL,
     phone TEXT NOT NULL,
-    address TEXT
+    address TEXT,
+    password TEXT
 );
 
 -- 4. Vehicle Table
@@ -59,3 +63,20 @@ CREATE TABLE IF NOT EXISTS Booking (
     FOREIGN KEY (DriverID)
         REFERENCES Driver(DriverID)
 );
+
+-- 6. Automatic ID Sequence Table
+CREATE TABLE IF NOT EXISTS IDSequence (
+    entityName TEXT PRIMARY KEY,
+    prefix TEXT NOT NULL UNIQUE,
+    lastNumber INTEGER NOT NULL DEFAULT 0
+);
+
+-- Initialize ID sequences
+INSERT OR IGNORE INTO IDSequence
+    (entityName, prefix, lastNumber)
+VALUES
+    ('Customer', 'C', 0),
+    ('Administrator', 'A', 0),
+    ('Driver', 'D', 0),
+    ('Vehicle', 'V', 0),
+    ('Booking', 'B', 0);
