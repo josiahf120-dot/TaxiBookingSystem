@@ -1,4 +1,3 @@
-
 PRAGMA foreign_keys = ON;
 
 -- 1. Customer Table
@@ -56,6 +55,10 @@ CREATE TABLE IF NOT EXISTS Booking (
     status TEXT NOT NULL,
     DriverID TEXT,
     pickupTimeDate TEXT NOT NULL,
+
+    -- Automatic Fare Calculator
+    distanceKM REAL,
+    fare REAL,
 
     FOREIGN KEY (CustomerID)
         REFERENCES Customer(CustomerID),

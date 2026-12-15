@@ -1,6 +1,8 @@
 import sqlite3
+import math
 from datetime import datetime
 from databaseController import DatabaseController
+from fareCalculator import FareCalculator
 
 
 class BookingController:
@@ -8,6 +10,7 @@ class BookingController:
     def __init__(self):
 
         self.database = DatabaseController()
+        self.fare_calculator = FareCalculator()
 
     # ==============================
     # RETRIEVE CUSTOMER INFORMATION
@@ -106,6 +109,46 @@ class BookingController:
         return True, pickup_datetime
 
     # ==============================
+    # AUTOMATIC FARE CALCULATION
+    # ==============================
+
+    def calculate_booking_fare(self, location, destination):
+
+        location = location.strip()
+        destination = destination.strip()
+
+        if not location:
+
+            return False, "Pickup location is required."
+
+        if not destination:
+
+            return False, "Destination is required."
+
+        if location.lower() == destination.lower():
+
+            return False, (
+                "Pickup location and destination "
+                "cannot be the same."
+            )
+
+        success, result = self.fare_calculator.calculate_fare(
+            location,
+            destination
+        )
+
+        if not success:
+
+            return False, result
+
+        # Associate the calculated fare with its locations
+
+        result["pickupLocation"] = location
+        result["destination"] = destination
+
+        return True, result
+
+    # ==============================
     # CREATE BOOKING
     # ==============================
 
@@ -115,7 +158,8 @@ class BookingController:
         location,
         destination,
         pickup_date,
-        pickup_time
+        pickup_time,
+        fare_details=None
     ):
 
         if not customer_id:
@@ -139,6 +183,64 @@ class BookingController:
 
         location = location.strip()
         destination = destination.strip()
+
+        # ==============================
+        # AUTOMATIC FARE CALCULATION
+        # ==============================
+
+        if fare_details is None:
+
+            success, fare_details = self.calculate_booking_fare(
+                location,
+                destination
+            )
+
+            if not success:
+
+                return False, fare_details
+
+        try:
+
+            # Ensure the fare belongs to the selected locations
+
+            if (
+                fare_details["pickupLocation"] != location
+                or fare_details["destination"] != destination
+            ):
+
+                return False, (
+                    "The pickup location or destination has changed.\n"
+                    "Please calculate the fare again."
+                )
+
+            distance_km = float(fare_details["distanceKM"])
+            fare = float(fare_details["totalFare"])
+
+            if (
+                not math.isfinite(distance_km)
+                or not math.isfinite(fare)
+                or distance_km <= 0
+                or fare < 15
+            ):
+
+                return False, "Invalid distance or fare."
+
+            expected_fare = round(
+                15 + (distance_km * 3),
+                2
+            )
+
+            if abs(fare - expected_fare) > 0.010001:
+
+                return False, "Invalid fare calculation."
+
+        except (KeyError, TypeError, ValueError, OverflowError):
+
+            return False, "Invalid fare information."
+
+        # ==============================
+        # SAVE BOOKING TO DATABASE
+        # ==============================
 
         connection = None
 
@@ -181,9 +283,11 @@ class BookingController:
                     phone,
                     status,
                     DriverID,
-                    pickupTimeDate
+                    pickupTimeDate,
+                    distanceKM,
+                    fare
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 booking_id,
                 customer_id,
@@ -194,7 +298,9 @@ class BookingController:
                 phone,
                 status,
                 driver_id,
-                pickup_datetime
+                pickup_datetime,
+                distance_km,
+                fare
             ))
 
             connection.commit()
@@ -527,8 +633,6 @@ class BookingController:
             # ==============================
             # CHECK DRIVER AVAILABILITY
             # ==============================
-
-            # Check Assigned AND Accepted bookings
 
             conflicting_booking = connection.execute("""
                 SELECT BookingID
@@ -1061,4 +1165,3 @@ class BookingController:
             if connection is not None:
 
                 connection.close()
-                
